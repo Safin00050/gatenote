@@ -17,7 +17,6 @@
   --warn-soft: rgba(245, 158, 11, 0.13);
   --bad: #ef4444;
   --bad-soft: rgba(239, 68, 68, 0.13);
-  --font-serif: 'Instrument Serif', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-lg: 16px;
@@ -521,12 +520,9 @@ body {
   font-weight: 700;
 }
 
-.intro-copy h1 em {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
+.intro-copy h1 .headline-accent {
   color: var(--accent-bright);
-  letter-spacing: -0.01em;
+  font-weight: 700;
 }
 
 .intro-copy p {
