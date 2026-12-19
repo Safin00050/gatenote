@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GateNote</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #faf9f7;
+      color: #1a1a1a;
+      margin: 0;
+      line-height: 1.6;
+    }
+    .header {
+      background: white;
+      border-bottom: 1px solid #eee;
+      padding: 48px 20px 36px;
+      text-align: center;
+    }
+    .brand { display: flex; align-items: center; justify-content: center; gap: 14px; }
+    .logo-img { width: 52px; height: 52px; border-radius: 12px; }
+    .logo { font-size: 36px; font-weight: 700; margin: 0; letter-spacing: -0.5px; }
+    .tagline { color: #666; margin: 8px 0 0; font-size: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+    h2 { font-size: 24px; margin: 0 0 8px; }
+    .sub { color: #666; margin: 0 0 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: white;
+      border: 1px solid #eee;
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h3 { margin: 0 0 8px; color: #ff5a00; font-size: 16px; }
+    .flow {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 28px 0;
+    }
+    .flow-step {
+      background: white; border: 1px solid #eee; border-radius: 12px;
+      padding: 14px 18px; text-align: center; min-width: 120px;
+    }
+    .flow-step strong { display: block; color: #ff5a00; font-size: 18px; }
+    .arrow { color: #ccc; font-size: 20px; align-self: center; }
+    .box {
+      background: white; border: 1px solid #eee; border-radius: 14px;
+      padding: 24px; margin-bottom: 20px;
+    }
+    input {
+      width: 100%; padding: 12px 14px; font-size: 15px;
+      border: 1px solid #ddd; border-radius: 10px; outline: none;
+    }
+    input:focus { border-color: #1a1a1a; }
+    button {
+      background: #1a1a1a; color: white; border: none;
+      padding: 11px 20px; border-radius: 10px; font-weight: 600;
+      cursor: pointer; font-size: 14px;
+    }
+    button:hover { background: #000; }
+    button.ghost {
+      background: transparent; color: #1a1a1a; border: 1px solid #ddd;
+    }
+    .gone { display: none; }
+    .powered {
+      text-align: center; margin-top: 48px; padding-top: 24px;
+      border-top: 1px solid #eee; color: #666;
+    }
+    .powered img { width: 40px; height: 40px; border-radius: 8px; vertical-align: middle; margin-right: 8px; }
+    .result {
+      background: #111; color: #eee; padding: 16px; border-radius: 10px;
+      font-family: ui-monospace, monospace; font-size: 13px; margin-top: 16px;
+    }
+    .good { color: #3fb950; font-weight: 600; }
+    .bad { color: #f85149; font-weight: 600; }
+    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+    .confetti span { position: absolute; font-size: 20px; animation: fall 2.8s ease-out forwards; }
+    @keyframes fall { to { transform: translateY(100vh) rotate(180deg); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img class="logo-img" src="/gatenote-logo.jpg" alt="GateNote">
+      <h1 class="logo">GateNote</h1>
+    </div>
+    <p class="tagline">Evidence-bound notes · Powered by Primus</p>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <h2>The Problem</h2>
+      <p class="sub">Agents can act on unverified or stale data.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Unverified data</h3>
+          <p>Notes or actions based on altered, old, or fake external information.</p>
+        </div>
+        <div class="card">
+          <h3>No binding</h3>
+          <p>No cryptographic link between a real observation and the action taken.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>How it works</h2>
+      <div class="flow">
+        <div class="flow-step"><strong>1</strong>Observe<br><small>Primus proof</small></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><strong>2</strong>Verify<br><small>Signature & source</small></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><strong>3</strong>Decide<br><small>Policy</small></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><strong>4</strong>Record<br><small>Write note</small></div>
+      </div>
+    </div>
+
+    <div id="login" class="box">
+      <h2 style="margin-top:0">Continue</h2>
+      <input id="name" placeholder="Your name" autocomplete="off">
+      <div style="margin-top:14px">
+        <button onclick="login()" style="width:100%">Continue</button>
+      </div>
+    </div>
+
+    <div id="main" class="gone">
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>Hello, <strong id="who"></strong></div>
+          <button class="ghost" onclick="logout()">Log out</button>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+          <button onclick="writeNote()">Write verified note</button>
+          <button class="ghost" onclick="writeNote('Quick check completed')">Quick note</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2 style="margin-top:0">Notes</h2>
+        <div id="list"></div>
+      </div>
+
+      <div id="out" class="result gone"></div>
+    </div>
+
+    <div class="powered">
+      <div style="margin-bottom:6px;font-size:13px">Powered by</div>
+      <div style="font-weight:600;color:#1a1a1a;font-size:16px">
+        <img src="https://avatars.githubusercontent.com/u/111639885?s=280&v=4" alt="Primus Labs">
+        Primus Labs
+      </div>
+    </div>
+  </div>
+
+  <div id="confetti" class="confetti"></div>
+
+  <script>
+    async function checkSession() {
+      try {
+        const r = await fetch('/api/me');
+        const d = await r.json();
+        if (d.loggedIn) showMain(d.name);
+      } catch (e) {}
+    }
+
+    async function login() {
+      const name = document.getElementById('name').value.trim();
+      if (!name) return alert('Enter a name');
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      const d = await r.json();
+      if (d.ok) showMain(d.name);
+      else alert(d.error || 'Failed');
+    }
+
+    function showMain(name) {
+      document.getElementById('login').classList.add('gone');
+      document.getElementById('main').classList.remove('gone');
+      document.getElementById('who').textContent = name;
+      loadNotes();
+    }
+
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    async function writeNote(custom) {
+      const body = JSON.stringify(custom ? { text: custom } : {});
+      const r = await fetch('/api/write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      });
+      const d = await r.json();
+      const el = document.getElementById('out');
+      el.classList.remove('gone');
+      if (d.ok) {
+        el.innerHTML = '<span class="good">Permitted</span><br><br>Note saved. Source: ' + (d.source || 'verified');
+        launchConfetti();
+        loadNotes();
+      } else {
+        el.innerHTML = '<span class="bad">Rejected</span><br><br>' + (d.reason || 'Verification failed');
+      }
+    }
+
+    function launchConfetti() {
+      const c = document.getElementById('confetti');
+      c.innerHTML = '';
+      const emojis = ['✨','🎈','🎉','⭐','💫','🎊'];
+      for (let i = 0; i < 28; i++) {
+        const s = document.createElement('span');
+        s.textContent = emojis[i % emojis.length];
+        s.style.left = Math.random() * 100 + '%';
+        s.style.animationDelay = (Math.random() * 0.4) + 's';
+        c.appendChild(s);
+      }
+      setTimeout(() => { c.innerHTML = ''; }, 2800);
+    }
+
+    async function loadNotes() {
+      try {
+        const r = await fetch('/api/notes');
+        const notes = await r.json();
+        const list = document.getElementById('list');
+        if (!notes.length) {
+          list.innerHTML = '<p style="color:#888;margin:0">No notes yet.</p>';
+          return;
+        }
+        list.innerHTML = notes.slice().reverse().map(n =>
+          `<div style="padding:12px 0;border-bottom:1px solid #f0f0f0">
+            <b>${escape(n.text)}</b><br>
+            <small style="color:#888">${escape(n.author || '')} · ${n.city || ''} · ${n.temperature || ''}°C</small>
+          </div>`
+        ).join('');
+      } catch (e) {
+        document.getElementById('list').innerHTML = '<p style="color:#888">Could not load notes</p>';
+      }
+    }
+
+    function escape(s) {
+      return String(s || '').replace(/[&<>]/g, c => ({'&':'&','<':'<','>':'>'}[c]));
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
