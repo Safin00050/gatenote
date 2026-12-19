@@ -22,7 +22,7 @@ const FEATURED_WALLETS = [
     downloadUrl: 'https://web3.bitget.com/en/wallet-download',
     mobileDeepLink: () =>
       `https://bkcode.vip?action=dapp&url=${encodeURIComponent(window.location.href)}`,
-    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#00F0FF" fill-opacity="0.14"/><path d="M13.6 7L7 13.6l4.6 4.6 2.8-2.8L11.7 13l4.7-4.7-2.8-1.3zm4.8 18L25 18.4l-4.6-4.6-2.8 2.8 2.7 2.4-4.7 4.7 2.8 1.3z" fill="#00F0FF"/></svg>`,
+    iconUrl: '/wallets/bitget.png',
     match: (info, p) =>
       info?.rdns === 'com.bitget.web3' ||
       /bitget|bitkeep/i.test(info?.name || '') ||
@@ -33,7 +33,7 @@ const FEATURED_WALLETS = [
     name: 'MetaMask',
     downloadUrl: 'https://metamask.io/download/',
     mobileDeepLink: () => `https://metamask.app.link/dapp/${window.location.host}`,
-    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#F6851B" fill-opacity="0.14"/><path d="M25.6 6.5l-8.1 6 1.5-3.5 6.6-2.5z" fill="#E2761B"/><path d="M6.4 6.5l8 6-1.4-3.5-6.6-2.5zM22.7 20.6l-2.2 3.3 4.6 1.3 1.3-4.5-3.7-.1zM5.6 20.7l1.3 4.5 4.6-1.3-2.2-3.3-3.7.1z" fill="#E4761B"/><path d="M11.3 14.5l-1.3 2 4.6.2-.2-5-3.1 2.8zm9.4 0l-3.2-2.9-.1 5.1 4.6-.2-1.3-2zM11.5 23.9l2.7-1.3-2.4-1.8-.3 3.1zm6.3-1.3l2.7 1.3-.3-3.1-2.4 1.8z" fill="#F6851B"/></svg>`,
+    iconUrl: '/wallets/metamask.png',
     match: (info, p) =>
       info?.rdns === 'io.metamask' ||
       info?.rdns === 'io.metamask.flask' ||
@@ -45,7 +45,7 @@ const FEATURED_WALLETS = [
     name: 'Rabby Wallet',
     downloadUrl: 'https://rabby.io/',
     mobileDeepLink: () => 'https://rabby.io/',
-    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#8697FF" fill-opacity="0.16"/><path d="M24.2 15.6c-.8-2.9-3.6-4.6-6.7-4.4-1.5.1-2.9.6-4.1 1.5l-2.2-3.3c-.6-.9-1.9-.6-2 .4-.1 1 .2 2 .7 2.8l1.2 1.8c-1.7.7-3.1 2-3.5 3.6-.5 1.9.7 3.7 2.6 4.1 1.2.2 2.4-.2 3.3-1 .8.5 1.7.8 2.8.8 2.5 0 4.8-1.4 5.8-3.3.8.2 1.8-.1 2.1-.9.3-.7.2-1.5 0-2.1z" fill="#8697FF"/></svg>`,
+    iconUrl: '/wallets/rabby.png',
     match: (info, p) =>
       info?.rdns === 'io.rabby' ||
       /rabby/i.test(info?.name || '') ||
@@ -354,7 +354,7 @@ function renderWalletList() {
     return `
       <button type="button" class="wallet-btn" data-wallet-id="${escapeHtml(def.id)}" data-reactive>
         <span class="wallet-meta">
-          <span class="wallet-svg-icon">${def.svg}</span>
+          <img class="wallet-logo-img" src="${escapeHtml(def.iconUrl)}" alt="${escapeHtml(def.name)}">
           <span>${escapeHtml(def.name)}</span>
         </span>
         ${badgeHtml}
