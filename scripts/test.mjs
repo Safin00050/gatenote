@@ -133,7 +133,25 @@ async function run() {
     assert.equal(receiptJson.digestMatch, true);
     assert.equal(receiptJson.recipient, testWallet.address);
     assert.equal(receiptJson.overallValid, true);
-    console.log('   PASS: Wallet ECDSA login, recipient binding, ETH feed, and receipt verification passed');
+
+    // Social login validation (Gmail invalid vs valid, X handle)
+    const badGmail = await fetch(`${base}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'not-an-email', provider: 'gmail' })
+    });
+    assert.equal(badGmail.status, 400);
+
+    const okSocial = await fetch(`${base}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '@safin_dev', provider: 'x' })
+    });
+    assert.equal(okSocial.status, 200);
+    const socialJson = await okSocial.json();
+    assert.equal(socialJson.provider, 'x');
+    assert.equal(socialJson.verifiedAuth, false);
+    console.log('   PASS: Wallet ECDSA login, social sign-in, recipient binding, ETH feed, and receipt verification passed');
   } finally {
     srv.close();
     fs.rmSync(tempDir, { recursive: true, force: true });

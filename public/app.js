@@ -4,12 +4,59 @@ const state = {
   userName: '',
   userAddress: null,
   authType: 'operator',
+  authProvider: 'name',
+  verifiedAuth: false,
+  selectedSocialProvider: null,
   feedId: 'weather',
   mode: 'auto',
   algorithmType: 'proxytls',
   busy: false,
   lastReceipt: null,
-  wallets: []
+  discoveredWallets: []
+};
+
+const FEATURED_WALLETS = [
+  {
+    id: 'bitget',
+    name: 'Bitget Wallet',
+    downloadUrl: 'https://web3.bitget.com/en/wallet-download',
+    mobileDeepLink: () =>
+      `https://bkcode.vip?action=dapp&url=${encodeURIComponent(window.location.href)}`,
+    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#00F0FF" fill-opacity="0.14"/><path d="M13.6 7L7 13.6l4.6 4.6 2.8-2.8L11.7 13l4.7-4.7-2.8-1.3zm4.8 18L25 18.4l-4.6-4.6-2.8 2.8 2.7 2.4-4.7 4.7 2.8 1.3z" fill="#00F0FF"/></svg>`,
+    match: (info, p) =>
+      info?.rdns === 'com.bitget.web3' ||
+      /bitget|bitkeep/i.test(info?.name || '') ||
+      Boolean(p?.isBitKeep || p?.isBitgetWallet)
+  },
+  {
+    id: 'metamask',
+    name: 'MetaMask',
+    downloadUrl: 'https://metamask.io/download/',
+    mobileDeepLink: () => `https://metamask.app.link/dapp/${window.location.host}`,
+    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#F6851B" fill-opacity="0.14"/><path d="M25.6 6.5l-8.1 6 1.5-3.5 6.6-2.5z" fill="#E2761B"/><path d="M6.4 6.5l8 6-1.4-3.5-6.6-2.5zM22.7 20.6l-2.2 3.3 4.6 1.3 1.3-4.5-3.7-.1zM5.6 20.7l1.3 4.5 4.6-1.3-2.2-3.3-3.7.1z" fill="#E4761B"/><path d="M11.3 14.5l-1.3 2 4.6.2-.2-5-3.1 2.8zm9.4 0l-3.2-2.9-.1 5.1 4.6-.2-1.3-2zM11.5 23.9l2.7-1.3-2.4-1.8-.3 3.1zm6.3-1.3l2.7 1.3-.3-3.1-2.4 1.8z" fill="#F6851B"/></svg>`,
+    match: (info, p) =>
+      info?.rdns === 'io.metamask' ||
+      info?.rdns === 'io.metamask.flask' ||
+      /metamask/i.test(info?.name || '') ||
+      Boolean(p?.isMetaMask && !p?.isRabby && !p?.isBitKeep && !p?.isBitgetWallet && !p?.isOkxWallet)
+  },
+  {
+    id: 'rabby',
+    name: 'Rabby Wallet',
+    downloadUrl: 'https://rabby.io/',
+    mobileDeepLink: () => 'https://rabby.io/',
+    svg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none"><rect width="32" height="32" rx="8" fill="#8697FF" fill-opacity="0.16"/><path d="M24.2 15.6c-.8-2.9-3.6-4.6-6.7-4.4-1.5.1-2.9.6-4.1 1.5l-2.2-3.3c-.6-.9-1.9-.6-2 .4-.1 1 .2 2 .7 2.8l1.2 1.8c-1.7.7-3.1 2-3.5 3.6-.5 1.9.7 3.7 2.6 4.1 1.2.2 2.4-.2 3.3-1 .8.5 1.7.8 2.8.8 2.5 0 4.8-1.4 5.8-3.3.8.2 1.8-.1 2.1-.9.3-.7.2-1.5 0-2.1z" fill="#8697FF"/></svg>`,
+    match: (info, p) =>
+      info?.rdns === 'io.rabby' ||
+      /rabby/i.test(info?.name || '') ||
+      Boolean(p?.isRabby)
+  }
+];
+
+const SOCIAL_CONFIG = {
+  x: { label: 'X Handle', placeholder: '@username' },
+  discord: { label: 'Discord Username', placeholder: 'username' },
+  gmail: { label: 'Gmail Address', placeholder: 'name@gmail.com' }
 };
 
 const PRESETS = {
@@ -54,6 +101,10 @@ function formatModeBadge(source) {
     return '<span class="badge orange">LIVE PREVIEW (UNATTESTED)</span>';
   }
   return '<span class="badge warn">FIXTURE DEMO</span>';
+}
+
+function isMobileBrowser() {
+  return /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '');
 }
 
 /* Mouse-driven interactive backdrop + card spotlight */
@@ -241,116 +292,120 @@ function initMouseAnimations() {
   requestAnimationFrame(renderFrame);
 }
 
-/* EIP-6963 + window.ethereum Web3 wallet discovery */
-function inferWalletName(provider) {
-  if (!provider) return 'Browser Wallet';
-  if (provider.isOkxWallet || provider.isOKExWallet) return 'OKX Wallet';
-  if (provider.isRabby) return 'Rabby Wallet';
-  if (provider.isCoinbaseWallet) return 'Coinbase Wallet';
-  if (provider.isMetaMask) return 'MetaMask';
-  if (provider.isPhantom) return 'Phantom';
-  return 'Browser Wallet';
+/* EIP-6963 + injected wallet discovery for Bitget Wallet, MetaMask, Rabby */
+function addDiscoveredProvider(info, provider) {
+  if (!provider || typeof provider.request !== 'function') return;
+  const exists = state.discoveredWallets.some((entry) => entry.provider === provider);
+  if (exists) return;
+  state.discoveredWallets.push({ info: info || null, provider });
+  renderWalletList();
 }
 
-function addDiscoveredWallet(entry) {
-  if (!entry?.provider || typeof entry.provider.request !== 'function') return;
-  const exists = state.wallets.some(
-    (w) => w.id === entry.id || w.provider === entry.provider
-  );
-  if (exists) return;
-  state.wallets.push(entry);
-  renderWalletList();
+function scanInjectedWallets() {
+  if (window.bitkeep?.ethereum) {
+    addDiscoveredProvider({ name: 'Bitget Wallet', rdns: 'com.bitget.web3' }, window.bitkeep.ethereum);
+  }
+  if (window.rabby) {
+    addDiscoveredProvider({ name: 'Rabby Wallet', rdns: 'io.rabby' }, window.rabby);
+  }
+  if (window.ethereum) {
+    if (Array.isArray(window.ethereum.providers) && window.ethereum.providers.length) {
+      window.ethereum.providers.forEach((p) => addDiscoveredProvider(null, p));
+    } else {
+      addDiscoveredProvider(null, window.ethereum);
+    }
+  }
 }
 
 function initWalletDiscovery() {
   window.addEventListener('eip6963:announceProvider', (event) => {
     const detail = event?.detail;
-    if (!detail?.info || !detail?.provider) return;
-    addDiscoveredWallet({
-      id: detail.info.uuid || detail.info.rdns || detail.info.name,
-      name: detail.info.name || inferWalletName(detail.provider),
-      icon: detail.info.icon || '',
-      provider: detail.provider
-    });
+    if (!detail?.provider) return;
+    addDiscoveredProvider(detail.info, detail.provider);
   });
 
   try {
     window.dispatchEvent(new Event('eip6963:requestProvider'));
   } catch {}
 
+  scanInjectedWallets();
+  renderWalletList();
   setTimeout(() => {
-    if (window.ethereum) {
-      if (Array.isArray(window.ethereum.providers) && window.ethereum.providers.length) {
-        window.ethereum.providers.forEach((p, idx) => {
-          addDiscoveredWallet({
-            id: `injected-${idx}`,
-            name: inferWalletName(p),
-            icon: '',
-            provider: p
-          });
-        });
-      } else {
-        addDiscoveredWallet({
-          id: 'injected-default',
-          name: inferWalletName(window.ethereum),
-          icon: '',
-          provider: window.ethereum
-        });
-      }
-    }
+    scanInjectedWallets();
     renderWalletList();
-  }, 80);
+  }, 150);
+}
+
+function resolveWalletProvider(def) {
+  const found = state.discoveredWallets.find((entry) => def.match(entry.info, entry.provider));
+  return found ? found.provider : null;
 }
 
 function renderWalletList() {
   const listEl = document.getElementById('wallet-list');
-  const emptyEl = document.getElementById('wallet-empty');
-  if (!listEl || !emptyEl) return;
+  if (!listEl) return;
 
-  if (!state.wallets.length) {
-    listEl.innerHTML = '';
-    emptyEl.classList.remove('gone');
-    return;
-  }
+  listEl.innerHTML = FEATURED_WALLETS.map((def) => {
+    const provider = resolveWalletProvider(def);
+    const badgeHtml = provider
+      ? '<span class="badge good">Detected</span>'
+      : '<span class="badge orange">Install</span>';
 
-  emptyEl.classList.add('gone');
-  listEl.innerHTML = state.wallets
-    .map(
-      (w, idx) => `
-      <button type="button" class="wallet-btn" data-wallet-idx="${idx}">
+    return `
+      <button type="button" class="wallet-btn" data-wallet-id="${escapeHtml(def.id)}" data-reactive>
         <span class="wallet-meta">
-          ${
-            w.icon
-              ? `<img class="wallet-icon" src="${escapeHtml(w.icon)}" alt="${escapeHtml(w.name)}">`
-              : `<span class="wallet-fallback-icon">0x</span>`
-          }
-          <span>${escapeHtml(w.name)}</span>
+          <span class="wallet-svg-icon">${def.svg}</span>
+          <span>${escapeHtml(def.name)}</span>
         </span>
-        <span class="badge orange">Connect</span>
+        ${badgeHtml}
       </button>
-    `
-    )
-    .join('');
+    `;
+  }).join('');
 
-  listEl.querySelectorAll('[data-wallet-idx]').forEach((btn) => {
+  listEl.querySelectorAll('[data-wallet-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.walletIdx);
-      connectWallet(state.wallets[idx], btn);
+      const def = FEATURED_WALLETS.find((w) => w.id === btn.dataset.walletId);
+      if (def) handleWalletClick(def, btn);
     });
   });
 }
 
-async function connectWallet(wallet, btn) {
+function showInstallPrompt(def) {
+  const box = document.getElementById('wallet-install-box');
+  const textEl = document.getElementById('wallet-install-text');
+  const linkEl = document.getElementById('wallet-install-link');
+
+  const url = isMobileBrowser() ? def.mobileDeepLink() : def.downloadUrl;
+  textEl.textContent = `${def.name} was not found in this browser. Download or open ${def.name} to connect and sign.`;
+  linkEl.href = url;
+  linkEl.textContent = isMobileBrowser() ? `Open / Install ${def.name}` : `Download ${def.name}`;
+  box.classList.remove('gone');
+
+  try {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  } catch {}
+}
+
+async function handleWalletClick(def, btn) {
   const errEl = document.getElementById('wallet-error');
+  const installBox = document.getElementById('wallet-install-box');
   errEl.classList.add('gone');
 
+  scanInjectedWallets();
+  const provider = resolveWalletProvider(def);
+  if (!provider) {
+    showInstallPrompt(def);
+    return;
+  }
+
+  installBox.classList.add('gone');
   const badge = btn.querySelector('.badge');
   const oldLabel = badge ? badge.textContent : '';
   btn.disabled = true;
-  if (badge) badge.textContent = 'Signing...';
+  if (badge) badge.textContent = 'Connecting...';
 
   try {
-    const accounts = await wallet.provider.request({ method: 'eth_requestAccounts' });
+    const accounts = await provider.request({ method: 'eth_requestAccounts' });
     const address = accounts?.[0];
     if (!address) {
       throw new Error('No wallet account was authorized.');
@@ -366,7 +421,8 @@ async function connectWallet(wallet, btn) {
       throw new Error(nonceData.error || 'Could not start wallet sign-in.');
     }
 
-    const signature = await wallet.provider.request({
+    if (badge) badge.textContent = 'Sign prompt...';
+    const signature = await provider.request({
       method: 'personal_sign',
       params: [nonceData.message, nonceData.address]
     });
@@ -377,7 +433,7 @@ async function connectWallet(wallet, btn) {
       body: JSON.stringify({
         challengeToken: nonceData.challengeToken,
         signature,
-        walletName: wallet.name
+        walletName: def.name
       })
     });
     const loginData = await loginRes.json();
@@ -388,14 +444,74 @@ async function connectWallet(wallet, btn) {
     applyLoggedIn({
       name: loginData.name,
       address: loginData.address,
-      authType: loginData.authType
+      authType: loginData.authType,
+      provider: loginData.provider,
+      verifiedAuth: true
     });
   } catch (err) {
-    errEl.textContent = err?.message || 'Wallet sign-in cancelled.';
+    errEl.textContent = err?.message || 'Wallet connection cancelled.';
     errEl.classList.remove('gone');
   } finally {
     btn.disabled = false;
-    if (badge) badge.textContent = oldLabel || 'Connect';
+    if (badge) badge.textContent = oldLabel || 'Detected';
+  }
+}
+
+function handleSocialClick(provider) {
+  const errEl = document.getElementById('wallet-error');
+  errEl.classList.add('gone');
+
+  if (state.status?.oauthProviders?.[provider]) {
+    window.location.href = `/api/auth/oauth/${provider}`;
+    return;
+  }
+
+  state.selectedSocialProvider = provider;
+  document.querySelectorAll('[data-social]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.social === provider);
+  });
+
+  const cfg = SOCIAL_CONFIG[provider] || SOCIAL_CONFIG.x;
+  document.getElementById('social-handle-label').textContent = cfg.label;
+  document.getElementById('social-handle-hint').textContent = 'Profile mode (OAuth client ID not configured)';
+  const input = document.getElementById('social-handle-input');
+  input.placeholder = cfg.placeholder;
+  input.value = '';
+  document.getElementById('social-connect-form').classList.remove('gone');
+  input.focus();
+}
+
+async function handleSocialSubmit(e) {
+  e.preventDefault();
+  const errEl = document.getElementById('wallet-error');
+  errEl.classList.add('gone');
+
+  const raw = document.getElementById('social-handle-input').value.trim();
+  if (!raw || raw.length < 2) {
+    errEl.textContent = 'Please enter a valid handle or email.';
+    errEl.classList.remove('gone');
+    return;
+  }
+
+  const provider = state.selectedSocialProvider || 'x';
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: raw, provider })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    document.getElementById('social-connect-form').classList.add('gone');
+    applyLoggedIn({
+      name: data.name,
+      address: data.address,
+      authType: data.authType,
+      provider: data.provider,
+      verifiedAuth: data.verifiedAuth
+    });
+  } else {
+    errEl.textContent = data.error || 'Account sign-in failed.';
+    errEl.classList.remove('gone');
   }
 }
 
@@ -544,11 +660,19 @@ async function checkSession() {
   }
 }
 
-function applyLoggedIn({ name, address = null, authType = 'operator' }) {
+function applyLoggedIn({
+  name,
+  address = null,
+  authType = 'operator',
+  provider = 'name',
+  verifiedAuth = false
+}) {
   state.loggedIn = true;
   state.userName = name;
   state.userAddress = address;
   state.authType = authType;
+  state.authProvider = provider;
+  state.verifiedAuth = Boolean(verifiedAuth);
 
   document.getElementById('login-panel').classList.add('gone');
   document.getElementById('composer-panel').classList.remove('gone');
@@ -559,6 +683,9 @@ function applyLoggedIn({ name, address = null, authType = 'operator' }) {
   if (authType === 'wallet' || address) {
     badge.textContent = authType === 'wallet' ? 'WALLET' : '0x BOUND';
     badge.className = 'auth-chip wallet';
+  } else if (authType === 'social') {
+    badge.textContent = String(provider || 'ACCOUNT').toUpperCase();
+    badge.className = verifiedAuth ? 'auth-chip wallet' : 'auth-chip';
   } else {
     badge.textContent = 'NAME';
     badge.className = 'auth-chip';
@@ -572,6 +699,8 @@ function applyLoggedOut() {
   state.userName = '';
   state.userAddress = null;
   state.authType = 'operator';
+  state.authProvider = 'name';
+  state.verifiedAuth = false;
   document.getElementById('login-panel').classList.remove('gone');
   document.getElementById('composer-panel').classList.add('gone');
   document.getElementById('user-pill').classList.add('gone');
@@ -596,11 +725,17 @@ async function handleLogin(e) {
   const res = await fetch('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, address })
+    body: JSON.stringify({ name, address, provider: 'name' })
   });
   const data = await res.json();
   if (data.ok) {
-    applyLoggedIn({ name: data.name, address: data.address, authType: data.authType });
+    applyLoggedIn({
+      name: data.name,
+      address: data.address,
+      authType: data.authType,
+      provider: data.provider,
+      verifiedAuth: data.verifiedAuth
+    });
   } else {
     errEl.textContent = data.error || 'Login failed';
     errEl.classList.remove('gone');
@@ -936,9 +1071,17 @@ function bindUI() {
   document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => selectAuthTab(btn.dataset.authTab));
   });
-  document.getElementById('switch-to-name-btn').addEventListener('click', () => {
-    selectAuthTab('name');
-    document.getElementById('login-name').focus();
+  document.querySelectorAll('[data-social]').forEach((btn) => {
+    btn.addEventListener('click', () => handleSocialClick(btn.dataset.social));
+  });
+  document.getElementById('social-connect-form').addEventListener('submit', handleSocialSubmit);
+  document.getElementById('social-cancel-btn').addEventListener('click', () => {
+    document.getElementById('social-connect-form').classList.add('gone');
+    document.querySelectorAll('[data-social]').forEach((b) => b.classList.remove('active'));
+  });
+  document.getElementById('wallet-recheck-btn').addEventListener('click', () => {
+    scanInjectedWallets();
+    renderWalletList();
   });
 
   document.querySelectorAll('[data-feed]').forEach((btn) => {

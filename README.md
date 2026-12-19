@@ -11,9 +11,10 @@ When an operator or agent writes a note, GateNote refuses to save it blindly. In
 3. **Decide:** Evaluates freshness (`<= 600s`) and numeric policy thresholds (temperature or spot price bounds). If a rule fails, the write is rejected.
 4. **Record:** Computes a SHA-256 `noteDigest` linking the note text, author, source evidence digest, and policy outcome, then saves the receipt so it can be re-verified at any time.
 
-## Sign-In & Wallet Binding
+## Sign-In & Account Connections
 
-- **Web3 Wallet (EIP-6963 / EIP-1193):** Discovers installed browser wallets (MetaMask, OKX Wallet, Rabby, Coinbase Wallet), verifies a gas-free `personal_sign` challenge on the server, and sets `attestation.recipient` to your verified `0x` address.
+- **Web3 Wallets (Bitget Wallet, MetaMask, Rabby Wallet):** Always displayed with EIP-6963 and injected provider detection. When installed, clicking prompts wallet permission and a gas-free `personal_sign` challenge verified on the server, binding `attestation.recipient` to your `0x` address. When not installed, clicking directs you to the official wallet download or mobile app link.
+- **Social Accounts (X, Discord, Gmail):** Redirects through OAuth 2.0 when `X_CLIENT_ID`/`SECRET`, `DISCORD_CLIENT_ID`/`SECRET`, or `GOOGLE_CLIENT_ID`/`SECRET` are configured, or falls back to profile handle/email sign-in locally.
 - **Operator Name:** Instant name sign-in with an optional `0x` recipient address for fast testing without a wallet extension.
 
 ## Verification Modes
