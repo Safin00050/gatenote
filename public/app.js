@@ -205,6 +205,108 @@ function initMouseAnimations() {
       const h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);
 
+      // Primus geometric backdrop inspired by crisp orange/peach architectural arcs
+      const pxNorm = currentX / Math.max(w, 1) - 0.5;
+      const pyNorm = currentY / Math.max(h, 1) - 0.5;
+      const shiftX = -pxNorm * 22;
+      const shiftY = -pyNorm * 16;
+
+      // Top sweeping orange disc
+      const topCx = w * 0.56 + shiftX;
+      const topCy = -h * 0.24 + shiftY;
+      const topR = Math.max(w, h) * 0.52;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(topCx, topCy, topR, 0, Math.PI * 2);
+      ctx.fillStyle = '#f85100';
+      ctx.fill();
+
+      // Diagonal peach ribbon across the top disc
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22 + shiftX, -h * 0.2 + shiftY);
+      ctx.lineTo(w * 0.37 + shiftX, -h * 0.2 + shiftY);
+      ctx.lineTo(w * 0.66 + shiftX, h * 0.6 + shiftY);
+      ctx.lineTo(w * 0.51 + shiftX, h * 0.6 + shiftY);
+      ctx.closePath();
+      ctx.fillStyle = '#f99c6b';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#15161a';
+      ctx.beginPath();
+      ctx.arc(topCx, topCy, topR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bottom sweeping orange disc
+      const botCx = w * 0.66 - shiftX * 0.85;
+      const botCy = h * 1.24 - shiftY * 0.85;
+      const botR = Math.max(w, h) * 0.54;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(botCx, botCy, botR, 0, Math.PI * 2);
+      ctx.fillStyle = '#f85100';
+      ctx.fill();
+
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.44 - shiftX * 0.85, h * 0.55 - shiftY * 0.85);
+      ctx.lineTo(w * 0.58 - shiftX * 0.85, h * 0.55 - shiftY * 0.85);
+      ctx.lineTo(w * 0.84 - shiftX * 0.85, h * 1.3 - shiftY * 0.85);
+      ctx.lineTo(w * 0.70 - shiftX * 0.85, h * 1.3 - shiftY * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = '#f99c6b';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#15161a';
+      ctx.beginPath();
+      ctx.arc(botCx, botCy, botR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Dotted architectural tangent arcs and diagonal construction lines
+      ctx.save();
+      ctx.strokeStyle = 'rgba(21, 22, 26, 0.58)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([2, 6]);
+      ctx.beginPath();
+      ctx.arc(w * 0.24 + shiftX * 0.4, h * 0.55 + shiftY * 0.4, Math.max(w, h) * 0.58, -0.7, 1.1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22 + shiftX, 0);
+      ctx.lineTo(w * 0.78 - shiftX * 0.6, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.37 + shiftX, 0);
+      ctx.lineTo(w * 0.91 - shiftX * 0.6, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Corner accent geometric pixel squares (orange + stone-white with dark borders)
+      const sq = 22;
+      const accentBoxes = [
+        { x: 24 + shiftX * 0.4, y: h * 0.36 + shiftY * 0.4, fill: '#f85100' },
+        { x: 24 + sq + shiftX * 0.4, y: h * 0.36 - sq + shiftY * 0.4, fill: '#f85100' },
+        { x: w - 70 - shiftX * 0.4, y: h * 0.68 - shiftY * 0.4, fill: '#ecece8' },
+        { x: w - 70 + sq - shiftX * 0.4, y: h * 0.68 + sq - shiftY * 0.4, fill: '#ecece8' }
+      ];
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#15161a';
+      for (const box of accentBoxes) {
+        ctx.fillStyle = box.fill;
+        ctx.fillRect(box.x, box.y, sq, sq);
+        ctx.strokeRect(box.x, box.y, sq, sq);
+      }
+
       const radius = pointerActive ? 175 : 130;
       const radiusSq = radius * radius;
       const near = [];
@@ -226,22 +328,22 @@ function initMouseAnimations() {
           d.x += (originX + (dx / dist) * push - d.x) * 0.22;
           d.y += (originY + (dy / dist) * push - d.y) * 0.22;
 
-          const alpha = 0.12 + strength * 0.56;
-          ctx.fillStyle = `rgba(255, 112, 38, ${alpha.toFixed(3)})`;
+          const alpha = 0.22 + strength * 0.65;
+          ctx.fillStyle = `rgba(21, 22, 26, ${alpha.toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(d.x, d.y, 1.25 + strength * 1.65, 0, Math.PI * 2);
+          ctx.arc(d.x, d.y, 1.3 + strength * 1.6, 0, Math.PI * 2);
           ctx.fill();
           near.push({ x: d.x, y: d.y, strength });
         } else {
           d.x += (originX - d.x) * 0.16;
           d.y += (originY - d.y) * 0.16;
-          const ambient = 0.05 + Math.sin(t + d.phase) * 0.022;
-          ctx.fillStyle = `rgba(240, 236, 228, ${ambient.toFixed(3)})`;
+          const ambient = 0.08 + Math.sin(t + d.phase) * 0.03;
+          ctx.fillStyle = `rgba(21, 22, 26, ${ambient.toFixed(3)})`;
           ctx.fillRect(d.x - 0.65, d.y - 0.65, 1.3, 1.3);
         }
       }
 
-      ctx.lineWidth = 0.8;
+      ctx.lineWidth = 0.85;
       for (let i = 0; i < near.length; i++) {
         for (let j = i + 1; j < near.length; j++) {
           const a = near[i];
@@ -250,8 +352,8 @@ function initMouseAnimations() {
           const dy = a.y - b.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < 3400) {
-            const lineAlpha = Math.min(a.strength, b.strength) * 0.28;
-            ctx.strokeStyle = `rgba(255, 110, 34, ${lineAlpha.toFixed(3)})`;
+            const lineAlpha = Math.min(a.strength, b.strength) * 0.34;
+            ctx.strokeStyle = `rgba(21, 22, 26, ${lineAlpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
@@ -268,8 +370,8 @@ function initMouseAnimations() {
           ripples.splice(i, 1);
           continue;
         }
-        ctx.strokeStyle = `rgba(255, 115, 42, ${rp.alpha.toFixed(3)})`;
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = `rgba(21, 22, 26, ${rp.alpha.toFixed(3)})`;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -935,7 +1037,7 @@ function renderVerdict(data) {
 
       ${
         !data.ok && data.reason
-          ? `<div class="check-row" style="border:1px solid rgba(239,68,68,0.3);color:#fca5a5;margin-bottom:10px;">
+          ? `<div class="check-row" style="border:1px solid rgba(220,38,38,0.35);background:rgba(220,38,38,0.08);color:#b91c1c;margin-bottom:10px;">
                <span>Reason: ${escapeHtml(data.reason)}</span>
              </div>`
           : ''
@@ -1047,12 +1149,12 @@ async function verifySavedNote(id, btn) {
     const d = await res.json();
     if (d.ok && d.overallValid) {
       btn.textContent = d.attested ? 'Primus + SHA Verified' : 'SHA-256 Verified';
-      btn.style.borderColor = 'rgba(34, 197, 94, 0.55)';
-      btn.style.color = '#4ade80';
+      btn.style.borderColor = 'rgba(21, 128, 61, 0.55)';
+      btn.style.color = '#15803d';
     } else {
       btn.textContent = 'Mismatch';
-      btn.style.borderColor = 'rgba(239, 68, 68, 0.55)';
-      btn.style.color = '#f87171';
+      btn.style.borderColor = 'rgba(220, 38, 38, 0.55)';
+      btn.style.color = '#b91c1c';
     }
   } catch {
     btn.textContent = old;
