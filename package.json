@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@primuslabs/zktls-core-sdk": "latest",
+    "ethers": "^5.7.2",
     "tslib": "^2.8.1"
   }
 }

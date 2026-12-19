@@ -34,6 +34,7 @@
         </button>
 
         <div id="user-pill" class="user-pill gone">
+          <span id="user-auth-badge" class="auth-chip">NAME</span>
           <span><strong id="who"></strong></span>
           <button type="button" id="logout-btn" class="btn-ghost">Log out</button>
         </div>
@@ -95,13 +96,38 @@
           <div class="panel-header">
             <div>
               <h2 class="panel-title">Sign in</h2>
-              <div class="panel-sub">Enter your name to author verified notes</div>
+              <div class="panel-sub">Connect an EVM wallet to bind proofs, or enter your name</div>
             </div>
           </div>
-          <form id="login-form">
+
+          <div class="auth-tabs" role="tablist" aria-label="Sign-in method">
+            <button type="button" class="auth-tab active" data-auth-tab="wallet">Web3 Wallet</button>
+            <button type="button" class="auth-tab" data-auth-tab="name">Operator Name</button>
+          </div>
+
+          <div id="wallet-auth-pane">
+            <div id="wallet-list" class="wallet-list"></div>
+            <div id="wallet-empty" class="wallet-empty">
+              <span>No browser wallet detected (MetaMask, OKX Wallet, Rabby, or Coinbase Wallet).</span>
+              <button type="button" id="switch-to-name-btn" class="btn-ghost">Use Name Instead</button>
+            </div>
+            <div id="wallet-error" class="panel-sub gone" style="color:var(--bad);margin-top:10px;"></div>
+            <div class="panel-sub" style="margin-top:10px;">
+              Signing is gas-free and binds every Primus zkTLS attestation recipient to your <code>0x</code> address.
+            </div>
+          </div>
+
+          <form id="login-form" class="gone">
             <div class="field-group">
               <label class="field-label" for="login-name">Name</label>
               <input id="login-name" class="plain-input" type="text" placeholder="Your name" autocomplete="off" required>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="login-address">
+                <span>Recipient Address (optional)</span>
+                <span class="panel-sub">0x EVM address</span>
+              </label>
+              <input id="login-address" class="plain-input mono-input" type="text" placeholder="0x0000... (leave blank for default)" autocomplete="off">
             </div>
             <div id="login-error" class="panel-sub gone" style="color:var(--bad);margin-bottom:12px;"></div>
             <button type="submit" class="btn-primary">Continue</button>
@@ -119,7 +145,7 @@
           <form id="gate-form">
             <div class="field-group">
               <div class="field-label"><span>Data source</span></div>
-              <div class="seg-group">
+              <div class="seg-group three">
                 <button type="button" class="seg-btn active" data-feed="weather" data-reactive>
                   <strong>Dhaka Weather</strong>
                   <small>Open-Meteo (°C)</small>
@@ -127,6 +153,10 @@
                 <button type="button" class="seg-btn" data-feed="btc" data-reactive>
                   <strong>BTC / USDT</strong>
                   <small>OKX Spot (USD)</small>
+                </button>
+                <button type="button" class="seg-btn" data-feed="eth" data-reactive>
+                  <strong>ETH / USD</strong>
+                  <small>Coinbase (USD)</small>
                 </button>
               </div>
             </div>

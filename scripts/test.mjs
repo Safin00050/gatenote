@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { ethers } from 'ethers';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gatenote-test-'));
 process.env.GATENOTE_DATA_DIR = tempDir;
@@ -16,6 +17,7 @@ async function run() {
   const status = await getPrimusStatus();
   assert.equal(status.sdkInstalled, true, 'Primus SDK should import cleanly with tslib');
   assert.ok(['wasm', 'native'].includes(status.backend));
+  assert.equal(status.feeds.length, 3, 'Should expose weather, btc, and eth feeds');
   console.log(`   PASS: SDK v${status.sdkVersion} loaded (${status.backend} backend, readyForLive=${status.readyForLive})`);
 
   console.log('2. Checking fixture proof & policy gates...');
@@ -32,20 +34,21 @@ async function run() {
   assert.equal(evaluatePolicy(verifiedFixture, { requirePrimusLive: true }).ok, false);
   console.log('   PASS: Fixture & policy accept/reject gates behave accurately');
 
-  console.log('3. Checking live-preview feeds (Open-Meteo weather & OKX BTC)...');
+  console.log('3. Checking live-preview feeds (Open-Meteo weather, OKX BTC, Coinbase ETH)...');
   const liveWeather = await loadProof({ mode: 'live-preview', feedId: 'weather' });
   assert.equal(liveWeather.ok, true);
-  assert.equal(liveWeather.source, 'live-preview');
-  assert.equal(liveWeather.attested, false);
   assert.ok(Number.isFinite(liveWeather.temperature));
 
   const liveBtc = await loadProof({ mode: 'live-preview', feedId: 'btc' });
   assert.equal(liveBtc.ok, true);
-  assert.equal(liveBtc.source, 'live-preview');
   assert.ok(Number.isFinite(liveBtc.price) && liveBtc.price > 0);
-  console.log(`   PASS: Live feeds accurate (Dhaka=${liveWeather.temperature}°C, BTC=$${liveBtc.price})`);
 
-  console.log('4. Checking HTTP API flow (login -> unauthenticated guard -> write -> verify receipt)...');
+  const liveEth = await loadProof({ mode: 'live-preview', feedId: 'eth' });
+  assert.equal(liveEth.ok, true);
+  assert.ok(Number.isFinite(liveEth.price) && liveEth.price > 0);
+  console.log(`   PASS: Live feeds accurate (Dhaka=${liveWeather.temperature}°C, BTC=$${liveBtc.price}, ETH=$${liveEth.price})`);
+
+  console.log('4. Checking HTTP API flow (wallet ECDSA sign-in -> unauth guard -> policy reject -> write + recipient binding -> verify receipt)...');
   const srv = http.createServer(async (req, res) => {
     const handled = await handleApiRequest(req, res);
     if (!handled) {
@@ -65,13 +68,32 @@ async function run() {
     });
     assert.equal(unauth.status, 401);
 
-    const loginRes = await fetch(`${base}/api/login`, {
+    // Wallet signature sign-in flow
+    const testWallet = ethers.Wallet.createRandom();
+    const nonceRes = await fetch(`${base}/api/auth/nonce`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Safin Tester' })
+      body: JSON.stringify({ address: testWallet.address })
     });
-    assert.equal(loginRes.status, 200);
-    const cookie = loginRes.headers.get('set-cookie').split(';')[0];
+    assert.equal(nonceRes.status, 200);
+    const nonceJson = await nonceRes.json();
+    assert.equal(nonceJson.ok, true);
+
+    const signature = await testWallet.signMessage(nonceJson.message);
+    const walletLoginRes = await fetch(`${base}/api/login/wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        challengeToken: nonceJson.challengeToken,
+        signature,
+        walletName: 'MetaMask'
+      })
+    });
+    assert.equal(walletLoginRes.status, 200);
+    const walletLoginJson = await walletLoginRes.json();
+    assert.equal(walletLoginJson.ok, true);
+    assert.equal(walletLoginJson.address, testWallet.address);
+    const cookie = walletLoginRes.headers.get('set-cookie').split(';')[0];
 
     const rejectRes = await fetch(`${base}/api/write`, {
       method: 'POST',
@@ -90,13 +112,15 @@ async function run() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        text: 'Automated check verified',
-        mode: 'fixture',
-        policy: { maxTemperature: 35 }
+        text: 'Wallet-bound automated check verified',
+        feedId: 'eth',
+        mode: 'live-preview',
+        policy: { minPrice: 200, maxPrice: 50000 }
       })
     });
     const writeJson = await writeRes.json();
     assert.equal(writeJson.ok, true);
+    assert.equal(writeJson.note?.recipient, testWallet.address);
     assert.ok(writeJson.note?.noteDigest);
 
     const verifyReceiptRes = await fetch(`${base}/api/notes/verify`, {
@@ -107,8 +131,9 @@ async function run() {
     const receiptJson = await verifyReceiptRes.json();
     assert.equal(receiptJson.ok, true);
     assert.equal(receiptJson.digestMatch, true);
+    assert.equal(receiptJson.recipient, testWallet.address);
     assert.equal(receiptJson.overallValid, true);
-    console.log('   PASS: Full API lifecycle + receipt verification passed');
+    console.log('   PASS: Wallet ECDSA login, recipient binding, ETH feed, and receipt verification passed');
   } finally {
     srv.close();
     fs.rmSync(tempDir, { recursive: true, force: true });

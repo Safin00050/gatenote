@@ -2,11 +2,14 @@ const state = {
   status: null,
   loggedIn: false,
   userName: '',
+  userAddress: null,
+  authType: 'operator',
   feedId: 'weather',
   mode: 'auto',
   algorithmType: 'proxytls',
   busy: false,
-  lastReceipt: null
+  lastReceipt: null,
+  wallets: []
 };
 
 const PRESETS = {
@@ -19,6 +22,11 @@ const PRESETS = {
     'BTC liquidity gate active, conditions normal.',
     'Treasury rebalance check verified against OKX feed.',
     'Spot market baseline recorded.'
+  ],
+  eth: [
+    'ETH spot baseline verified via Coinbase.',
+    'Collateral health check within target range.',
+    'ETH market observation sealed.'
   ]
 };
 
@@ -84,20 +92,10 @@ function initMouseAnimations() {
           by: y,
           x,
           y,
-          phase: (x * 0.017 + y * 0.023)
+          phase: x * 0.017 + y * 0.023
         });
       }
     }
-  }
-
-  function onPointerDown(e) {
-    ripples.push({
-      x: e.clientX,
-      y: e.clientY,
-      radius: 8,
-      alpha: 0.45
-    });
-    if (ripples.length > 6) ripples.shift();
   }
 
   function onPointerMove(e) {
@@ -121,6 +119,16 @@ function initMouseAnimations() {
         el.style.setProperty('--hover-alpha', '0');
       }
     });
+  }
+
+  function onPointerDown(e) {
+    ripples.push({
+      x: e.clientX,
+      y: e.clientY,
+      radius: 8,
+      alpha: 0.45
+    });
+    if (ripples.length > 6) ripples.shift();
   }
 
   function onPointerLeave() {
@@ -182,7 +190,6 @@ function initMouseAnimations() {
         }
       }
 
-      // Connect close activated nodes with hairline orange filaments
       ctx.lineWidth = 0.8;
       for (let i = 0; i < near.length; i++) {
         for (let j = i + 1; j < near.length; j++) {
@@ -202,7 +209,6 @@ function initMouseAnimations() {
         }
       }
 
-      // Render pointer click ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         rp.radius += 5.5;
@@ -218,11 +224,12 @@ function initMouseAnimations() {
         ctx.stroke();
       }
     }
+
+    requestAnimationFrame(renderFrame);
   }
 
   function renderFrame() {
     drawBackdropStep();
-    requestAnimationFrame(renderFrame);
   }
 
   buildGrid();
@@ -232,6 +239,179 @@ function initMouseAnimations() {
   window.addEventListener('pointerdown', onPointerDown, { passive: true });
   window.addEventListener('pointerleave', onPointerLeave);
   requestAnimationFrame(renderFrame);
+}
+
+/* EIP-6963 + window.ethereum Web3 wallet discovery */
+function inferWalletName(provider) {
+  if (!provider) return 'Browser Wallet';
+  if (provider.isOkxWallet || provider.isOKExWallet) return 'OKX Wallet';
+  if (provider.isRabby) return 'Rabby Wallet';
+  if (provider.isCoinbaseWallet) return 'Coinbase Wallet';
+  if (provider.isMetaMask) return 'MetaMask';
+  if (provider.isPhantom) return 'Phantom';
+  return 'Browser Wallet';
+}
+
+function addDiscoveredWallet(entry) {
+  if (!entry?.provider || typeof entry.provider.request !== 'function') return;
+  const exists = state.wallets.some(
+    (w) => w.id === entry.id || w.provider === entry.provider
+  );
+  if (exists) return;
+  state.wallets.push(entry);
+  renderWalletList();
+}
+
+function initWalletDiscovery() {
+  window.addEventListener('eip6963:announceProvider', (event) => {
+    const detail = event?.detail;
+    if (!detail?.info || !detail?.provider) return;
+    addDiscoveredWallet({
+      id: detail.info.uuid || detail.info.rdns || detail.info.name,
+      name: detail.info.name || inferWalletName(detail.provider),
+      icon: detail.info.icon || '',
+      provider: detail.provider
+    });
+  });
+
+  try {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+  } catch {}
+
+  setTimeout(() => {
+    if (window.ethereum) {
+      if (Array.isArray(window.ethereum.providers) && window.ethereum.providers.length) {
+        window.ethereum.providers.forEach((p, idx) => {
+          addDiscoveredWallet({
+            id: `injected-${idx}`,
+            name: inferWalletName(p),
+            icon: '',
+            provider: p
+          });
+        });
+      } else {
+        addDiscoveredWallet({
+          id: 'injected-default',
+          name: inferWalletName(window.ethereum),
+          icon: '',
+          provider: window.ethereum
+        });
+      }
+    }
+    renderWalletList();
+  }, 80);
+}
+
+function renderWalletList() {
+  const listEl = document.getElementById('wallet-list');
+  const emptyEl = document.getElementById('wallet-empty');
+  if (!listEl || !emptyEl) return;
+
+  if (!state.wallets.length) {
+    listEl.innerHTML = '';
+    emptyEl.classList.remove('gone');
+    return;
+  }
+
+  emptyEl.classList.add('gone');
+  listEl.innerHTML = state.wallets
+    .map(
+      (w, idx) => `
+      <button type="button" class="wallet-btn" data-wallet-idx="${idx}">
+        <span class="wallet-meta">
+          ${
+            w.icon
+              ? `<img class="wallet-icon" src="${escapeHtml(w.icon)}" alt="${escapeHtml(w.name)}">`
+              : `<span class="wallet-fallback-icon">0x</span>`
+          }
+          <span>${escapeHtml(w.name)}</span>
+        </span>
+        <span class="badge orange">Connect</span>
+      </button>
+    `
+    )
+    .join('');
+
+  listEl.querySelectorAll('[data-wallet-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.walletIdx);
+      connectWallet(state.wallets[idx], btn);
+    });
+  });
+}
+
+async function connectWallet(wallet, btn) {
+  const errEl = document.getElementById('wallet-error');
+  errEl.classList.add('gone');
+
+  const badge = btn.querySelector('.badge');
+  const oldLabel = badge ? badge.textContent : '';
+  btn.disabled = true;
+  if (badge) badge.textContent = 'Signing...';
+
+  try {
+    const accounts = await wallet.provider.request({ method: 'eth_requestAccounts' });
+    const address = accounts?.[0];
+    if (!address) {
+      throw new Error('No wallet account was authorized.');
+    }
+
+    const nonceRes = await fetch('/api/auth/nonce', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address })
+    });
+    const nonceData = await nonceRes.json();
+    if (!nonceData.ok) {
+      throw new Error(nonceData.error || 'Could not start wallet sign-in.');
+    }
+
+    const signature = await wallet.provider.request({
+      method: 'personal_sign',
+      params: [nonceData.message, nonceData.address]
+    });
+
+    const loginRes = await fetch('/api/login/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        challengeToken: nonceData.challengeToken,
+        signature,
+        walletName: wallet.name
+      })
+    });
+    const loginData = await loginRes.json();
+    if (!loginData.ok) {
+      throw new Error(loginData.error || 'Wallet verification failed.');
+    }
+
+    applyLoggedIn({
+      name: loginData.name,
+      address: loginData.address,
+      authType: loginData.authType
+    });
+  } catch (err) {
+    errEl.textContent = err?.message || 'Wallet sign-in cancelled.';
+    errEl.classList.remove('gone');
+  } finally {
+    btn.disabled = false;
+    if (badge) badge.textContent = oldLabel || 'Connect';
+  }
+}
+
+function selectAuthTab(tab) {
+  document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.authTab === tab);
+  });
+  const walletPane = document.getElementById('wallet-auth-pane');
+  const nameForm = document.getElementById('login-form');
+  if (tab === 'name') {
+    walletPane.classList.add('gone');
+    nameForm.classList.remove('gone');
+  } else {
+    nameForm.classList.add('gone');
+    walletPane.classList.remove('gone');
+  }
 }
 
 function setPipelineIdle() {
@@ -355,7 +535,7 @@ async function checkSession() {
     const res = await fetch('/api/me');
     const data = await res.json();
     if (data.loggedIn) {
-      applyLoggedIn(data.name);
+      applyLoggedIn(data);
     } else {
       applyLoggedOut();
     }
@@ -364,19 +544,34 @@ async function checkSession() {
   }
 }
 
-function applyLoggedIn(name) {
+function applyLoggedIn({ name, address = null, authType = 'operator' }) {
   state.loggedIn = true;
   state.userName = name;
+  state.userAddress = address;
+  state.authType = authType;
+
   document.getElementById('login-panel').classList.add('gone');
   document.getElementById('composer-panel').classList.remove('gone');
   document.getElementById('user-pill').classList.remove('gone');
   document.getElementById('who').textContent = name;
+
+  const badge = document.getElementById('user-auth-badge');
+  if (authType === 'wallet' || address) {
+    badge.textContent = authType === 'wallet' ? 'WALLET' : '0x BOUND';
+    badge.className = 'auth-chip wallet';
+  } else {
+    badge.textContent = 'NAME';
+    badge.className = 'auth-chip';
+  }
+
   loadNotes();
 }
 
 function applyLoggedOut() {
   state.loggedIn = false;
   state.userName = '';
+  state.userAddress = null;
+  state.authType = 'operator';
   document.getElementById('login-panel').classList.remove('gone');
   document.getElementById('composer-panel').classList.add('gone');
   document.getElementById('user-pill').classList.add('gone');
@@ -386,8 +581,10 @@ function applyLoggedOut() {
 async function handleLogin(e) {
   e.preventDefault();
   const input = document.getElementById('login-name');
+  const addrInput = document.getElementById('login-address');
   const errEl = document.getElementById('login-error');
   const name = input.value.trim();
+  const address = addrInput ? addrInput.value.trim() : '';
   errEl.classList.add('gone');
 
   if (name.length < 2) {
@@ -399,11 +596,11 @@ async function handleLogin(e) {
   const res = await fetch('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
+    body: JSON.stringify({ name, address })
   });
   const data = await res.json();
   if (data.ok) {
-    applyLoggedIn(data.name);
+    applyLoggedIn({ name: data.name, address: data.address, authType: data.authType });
   } else {
     errEl.textContent = data.error || 'Login failed';
     errEl.classList.remove('gone');
@@ -431,6 +628,11 @@ function selectFeed(feedId) {
     maxLabel.textContent = 'Max BTC (USD)';
     minInput.value = '10000';
     maxInput.value = '500000';
+  } else if (feedId === 'eth') {
+    minLabel.textContent = 'Min ETH (USD)';
+    maxLabel.textContent = 'Max ETH (USD)';
+    minInput.value = '200';
+    maxInput.value = '50000';
   } else {
     minLabel.textContent = 'Min Temp (°C)';
     maxLabel.textContent = 'Max Temp (°C)';
@@ -494,7 +696,7 @@ async function submitGate(e) {
     requirePrimusLive,
     maxAgeSeconds: 600
   };
-  if (state.feedId === 'btc') {
+  if (state.feedId === 'btc' || state.feedId === 'eth') {
     policy.minPrice = minVal;
     policy.maxPrice = maxVal;
   } else {
@@ -549,13 +751,13 @@ function renderVerdict(data) {
   const proof = data.proof || data.note || null;
   const checks = data.policy?.checks || [];
   const metricText = proof
-    ? proof.feedId === 'btc'
+    ? proof.feedId === 'btc' || proof.feedId === 'eth'
       ? `$${Number(proof.price).toLocaleString('en-US')}`
       : `${proof.temperature ?? '-'}°C`
     : '-';
   const subMeta = proof
-    ? proof.feedId === 'btc'
-      ? `${proof.symbol || 'BTC-USDT'} / ${proof.provider || 'OKX'}`
+    ? proof.feedId === 'btc' || proof.feedId === 'eth'
+      ? `${proof.symbol || proof.feedId.toUpperCase()} / ${proof.provider || 'Spot API'}`
       : `${proof.city || 'Dhaka'} / ${proof.condition || 'observation'}`
     : 'No observation';
 
@@ -575,6 +777,7 @@ function renderVerdict(data) {
 
   const noteDigest = data.note?.noteDigest || null;
   const evidenceDigest = proof?.evidenceDigest || null;
+  const recipient = proof?.recipient || data.note?.recipient || null;
 
   container.innerHTML = `
     <div class="verdict-box ${data.ok ? 'good' : 'bad'}">
@@ -604,6 +807,15 @@ function renderVerdict(data) {
       }
 
       ${checksHtml ? `<div class="checks-list">${checksHtml}</div>` : ''}
+
+      ${
+        recipient && recipient !== '0x0000000000000000000000000000000000000000'
+          ? `<div class="hash-row">
+               <span class="hash-val">recipient: ${escapeHtml(recipient)}</span>
+               <button type="button" class="btn-ghost" onclick="copyText('${escapeHtml(recipient)}', this)">Copy</button>
+             </div>`
+          : ''
+      }
 
       ${
         evidenceDigest
@@ -660,8 +872,8 @@ async function loadNotes() {
       .reverse()
       .map((n, idx) => {
         const val =
-          n.feedId === 'btc'
-            ? `$${Number(n.price).toLocaleString('en-US')} BTC`
+          n.feedId === 'btc' || n.feedId === 'eth'
+            ? `$${Number(n.price).toLocaleString('en-US')} ${n.feedId.toUpperCase()}`
             : `${n.temperature ?? '-'}°C, ${escapeHtml(n.city || 'Dhaka')}`;
 
         return `
@@ -721,6 +933,14 @@ function bindUI() {
   document.getElementById('gate-form').addEventListener('submit', submitGate);
   document.getElementById('note-text').addEventListener('input', updateCharCount);
 
+  document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => selectAuthTab(btn.dataset.authTab));
+  });
+  document.getElementById('switch-to-name-btn').addEventListener('click', () => {
+    selectAuthTab('name');
+    document.getElementById('login-name').focus();
+  });
+
   document.querySelectorAll('[data-feed]').forEach((btn) => {
     btn.addEventListener('click', () => selectFeed(btn.dataset.feed));
   });
@@ -745,6 +965,7 @@ function bindUI() {
   renderPresets();
   updateCharCount();
   initMouseAnimations();
+  initWalletDiscovery();
 }
 
 bindUI();

@@ -6,10 +6,15 @@ When an operator or agent writes a note, GateNote refuses to save it blindly. In
 
 ## How the Gate Works
 
-1. **Observe:** Fetches a live external feed (Open-Meteo weather for Dhaka or OKX BTC/USDT spot price) using `@primuslabs/zktls-core-sdk`.
+1. **Observe:** Fetches a live external feed (Open-Meteo weather for Dhaka, OKX BTC/USDT spot, or Coinbase ETH/USD spot) using `@primuslabs/zktls-core-sdk`.
 2. **Verify:** Validates the cryptographic attestation against Primus's verifier address (`PADO_ADDRESS`) or checks payload integrity in preview/fixture mode.
-3. **Decide:** Evaluates freshness (`<= 600s`) and numeric policy thresholds (for example, allowed temperature or BTC price bounds). If a rule fails, the write is rejected.
+3. **Decide:** Evaluates freshness (`<= 600s`) and numeric policy thresholds (temperature or spot price bounds). If a rule fails, the write is rejected.
 4. **Record:** Computes a SHA-256 `noteDigest` linking the note text, author, source evidence digest, and policy outcome, then saves the receipt so it can be re-verified at any time.
+
+## Sign-In & Wallet Binding
+
+- **Web3 Wallet (EIP-6963 / EIP-1193):** Discovers installed browser wallets (MetaMask, OKX Wallet, Rabby, Coinbase Wallet), verifies a gas-free `personal_sign` challenge on the server, and sets `attestation.recipient` to your verified `0x` address.
+- **Operator Name:** Instant name sign-in with an optional `0x` recipient address for fast testing without a wallet extension.
 
 ## Verification Modes
 
@@ -45,7 +50,9 @@ gatenote/
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
 | `GET` | `/api/status` | Reports Primus SDK version, backend (`wasm`/`native`), and credential readiness |
-| `POST` | `/api/login` | Issues an HMAC-signed `HttpOnly` session cookie |
+| `POST` | `/api/auth/nonce` | Generates a short-lived HMAC challenge message for EVM wallet sign-in |
+| `POST` | `/api/login/wallet` | Verifies an ECDSA `personal_sign` signature and issues a wallet-bound session |
+| `POST` | `/api/login` | Issues an HMAC-signed `HttpOnly` session cookie (with optional `0x` address) |
 | `GET` | `/api/me` | Returns the current signed-in operator |
 | `POST` | `/api/logout` | Clears the session cookie |
 | `GET` | `/api/notes` | Lists recorded notes with their digests and metadata |
