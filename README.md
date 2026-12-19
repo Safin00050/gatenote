@@ -96,9 +96,9 @@ npm test
 
 ## Deploying to Vercel
 
-`vercel.json` is pre-configured to bundle the Primus WASM runtime (`client_plugin.wasm` and worker files) alongside `fixtures/sample.json`, with a 60s function timeout on `/api/index.mjs`.
+`vercel.json` bundles the Primus WASM runtime (`client_plugin.wasm` and worker files), `public/`, and `fixtures/sample.json` with a 60s function timeout on `server.mjs`.
 
-1. Connect the repository in Vercel with **Framework Preset: Other**.
+1. Connect the repository in Vercel (Node.js framework auto-detected via `server.mjs`).
 2. Add the following **Environment Variables** in Project Settings:
    - `PRIMUS_APP_ID`
    - `PRIMUS_APP_SECRET`
