@@ -3,251 +3,266 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GateNote</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #faf9f7;
-      color: #1a1a1a;
-      margin: 0;
-      line-height: 1.6;
-    }
-    .header {
-      background: white;
-      border-bottom: 1px solid #eee;
-      padding: 48px 20px 36px;
-      text-align: center;
-    }
-    .brand { display: flex; align-items: center; justify-content: center; gap: 14px; }
-    .logo-img { width: 52px; height: 52px; border-radius: 12px; }
-    .logo { font-size: 36px; font-weight: 700; margin: 0; letter-spacing: -0.5px; }
-    .tagline { color: #666; margin: 8px 0 0; font-size: 16px; }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
-    h2 { font-size: 24px; margin: 0 0 8px; }
-    .sub { color: #666; margin: 0 0 20px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: white;
-      border: 1px solid #eee;
-      border-radius: 14px;
-      padding: 22px;
-    }
-    .card h3 { margin: 0 0 8px; color: #ff5a00; font-size: 16px; }
-    .flow {
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 28px 0;
-    }
-    .flow-step {
-      background: white; border: 1px solid #eee; border-radius: 12px;
-      padding: 14px 18px; text-align: center; min-width: 120px;
-    }
-    .flow-step strong { display: block; color: #ff5a00; font-size: 18px; }
-    .arrow { color: #ccc; font-size: 20px; align-self: center; }
-    .box {
-      background: white; border: 1px solid #eee; border-radius: 14px;
-      padding: 24px; margin-bottom: 20px;
-    }
-    input {
-      width: 100%; padding: 12px 14px; font-size: 15px;
-      border: 1px solid #ddd; border-radius: 10px; outline: none;
-    }
-    input:focus { border-color: #1a1a1a; }
-    button {
-      background: #1a1a1a; color: white; border: none;
-      padding: 11px 20px; border-radius: 10px; font-weight: 600;
-      cursor: pointer; font-size: 14px;
-    }
-    button:hover { background: #000; }
-    button.ghost {
-      background: transparent; color: #1a1a1a; border: 1px solid #ddd;
-    }
-    .gone { display: none; }
-    .powered {
-      text-align: center; margin-top: 48px; padding-top: 24px;
-      border-top: 1px solid #eee; color: #666;
-    }
-    .powered img { width: 40px; height: 40px; border-radius: 8px; vertical-align: middle; margin-right: 8px; }
-    .result {
-      background: #111; color: #eee; padding: 16px; border-radius: 10px;
-      font-family: ui-monospace, monospace; font-size: 13px; margin-top: 16px;
-    }
-    .good { color: #3fb950; font-weight: 600; }
-    .bad { color: #f85149; font-weight: 600; }
-    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
-    .confetti span { position: absolute; font-size: 20px; animation: fall 2.8s ease-out forwards; }
-    @keyframes fall { to { transform: translateY(100vh) rotate(180deg); opacity: 0; } }
-  </style>
+  <title>GateNote | Proof-Gated Notes</title>
+  <link rel="icon" type="image/jpeg" href="/gatenote-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="header">
-    <div class="brand">
-      <img class="logo-img" src="/gatenote-logo.jpg" alt="GateNote">
-      <h1 class="logo">GateNote</h1>
-    </div>
-    <p class="tagline">Evidence-bound notes · Powered by Primus</p>
+  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+  <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
+
+  <div class="shell">
+    <!-- Top Bar -->
+    <header class="topbar reveal" style="--delay: 0ms" data-reactive>
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="/gatenote-logo.jpg" alt="GateNote">
+        </div>
+        <div>
+          <div class="brand-name">GateNote</div>
+          <div class="brand-sub">Proof-gated note workspace</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="status-pill" class="status-pill" title="Check Primus SDK status">
+          <span class="dot pulse"></span>
+          <span id="status-label">Checking SDK...</span>
+        </button>
+
+        <div id="user-pill" class="user-pill gone">
+          <span><strong id="who"></strong></span>
+          <button type="button" id="logout-btn" class="btn-ghost">Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Editorial Title Strip (clean, direct, zero filler cards) -->
+    <section class="intro reveal" style="--delay: 50ms">
+      <div class="intro-copy">
+        <h1>Notes backed by <em>verifiable web data</em>.</h1>
+        <p>Observe a live source, validate its Primus zkTLS proof and policy rules, then bind the note to a SHA-256 seal.</p>
+      </div>
+      <div class="intro-steps" aria-label="Verification Flow">
+        <div id="stage-observe" class="stage-node" data-reactive>
+          <div class="stage-top">
+            <span class="stage-num">01</span>
+            <span class="stage-ms">-</span>
+          </div>
+          <div class="stage-name">Observe</div>
+          <div class="stage-detail">Fetch source</div>
+        </div>
+        <div id="conn-1" class="stage-connector"></div>
+
+        <div id="stage-verify" class="stage-node" data-reactive>
+          <div class="stage-top">
+            <span class="stage-num">02</span>
+            <span class="stage-ms">-</span>
+          </div>
+          <div class="stage-name">Verify</div>
+          <div class="stage-detail">Check signature</div>
+        </div>
+        <div id="conn-2" class="stage-connector"></div>
+
+        <div id="stage-decide" class="stage-node" data-reactive>
+          <div class="stage-top">
+            <span class="stage-num">03</span>
+            <span class="stage-ms">-</span>
+          </div>
+          <div class="stage-name">Decide</div>
+          <div class="stage-detail">Apply policy</div>
+        </div>
+        <div id="conn-3" class="stage-connector"></div>
+
+        <div id="stage-record" class="stage-node" data-reactive>
+          <div class="stage-top">
+            <span class="stage-num">04</span>
+            <span class="stage-ms">-</span>
+          </div>
+          <div class="stage-name">Record</div>
+          <div class="stage-detail">Seal note</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workbench reveal" style="--delay: 110ms">
+      <div>
+        <section id="login-panel" class="panel" data-reactive>
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Sign in</h2>
+              <div class="panel-sub">Enter your name to author verified notes</div>
+            </div>
+          </div>
+          <form id="login-form">
+            <div class="field-group">
+              <label class="field-label" for="login-name">Name</label>
+              <input id="login-name" class="plain-input" type="text" placeholder="Your name" autocomplete="off" required>
+            </div>
+            <div id="login-error" class="panel-sub gone" style="color:var(--bad);margin-bottom:12px;"></div>
+            <button type="submit" class="btn-primary">Continue</button>
+          </form>
+        </section>
+
+        <section id="composer-panel" class="panel gone" data-reactive>
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Compose Note</h2>
+              <div class="panel-sub">Choose a data source, set rules, and write your note</div>
+            </div>
+          </div>
+
+          <form id="gate-form">
+            <div class="field-group">
+              <div class="field-label"><span>Data source</span></div>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" data-feed="weather" data-reactive>
+                  <strong>Dhaka Weather</strong>
+                  <small>Open-Meteo (°C)</small>
+                </button>
+                <button type="button" class="seg-btn" data-feed="btc" data-reactive>
+                  <strong>BTC / USDT</strong>
+                  <small>OKX Spot (USD)</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label"><span>Verification mode</span></div>
+              <div class="seg-group three">
+                <button type="button" class="seg-btn active" data-mode="auto" data-reactive>
+                  <strong>Auto</strong>
+                  <small>Primus if set</small>
+                </button>
+                <button type="button" class="seg-btn" data-mode="live-preview" data-reactive>
+                  <strong>Live Preview</strong>
+                  <small>Real API (unattested)</small>
+                </button>
+                <button type="button" class="seg-btn" data-mode="fixture" data-reactive>
+                  <strong>Fixture</strong>
+                  <small>sample.json</small>
+                </button>
+              </div>
+            </div>
+
+            <div id="algo-group" class="field-group gone">
+              <div class="field-label"><span>Primus algorithm</span></div>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" data-algo="proxytls" data-reactive>
+                  <strong>proxytls</strong>
+                  <small>Fast proxy mode</small>
+                </button>
+                <button type="button" class="seg-btn" data-algo="mpctls" data-reactive>
+                  <strong>mpctls</strong>
+                  <small>MPC TLS mode</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label">
+                <span>Policy rules</span>
+                <span class="panel-sub">Tighten limits to test rejections</span>
+              </div>
+              <div class="policy-grid">
+                <div class="input-wrap">
+                  <label id="policy-min-label" for="policy-min">Min Temp (°C)</label>
+                  <input id="policy-min" type="number" step="any" value="-10">
+                </div>
+                <div class="input-wrap">
+                  <label id="policy-max-label" for="policy-max">Max Temp (°C)</label>
+                  <input id="policy-max" type="number" step="any" value="35">
+                </div>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-chip">
+                  <input id="toggle-freshness" type="checkbox">
+                  Strict freshness (&le; 600s)
+                </label>
+                <label class="toggle-chip">
+                  <input id="toggle-primus-only" type="checkbox">
+                  Require Primus signature
+                </label>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label">
+                <span>Note</span>
+                <span id="char-count" class="panel-sub" style="font-family:var(--font-mono)">0 / 500</span>
+              </div>
+              <textarea id="note-text" class="note-box" maxlength="500" placeholder="Write a note bound to this observation..."></textarea>
+              <div id="preset-row" class="preset-row"></div>
+            </div>
+
+            <button id="submit-btn" type="submit" class="btn-primary">
+              Verify &amp; Save Note
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel" data-reactive>
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Check Result</h2>
+              <div class="panel-sub">Latest proof, policy checks, and SHA-256 binding</div>
+            </div>
+          </div>
+          <div id="verdict-container">
+            <div class="empty-state">
+              Run a check on the left to inspect the source data, policy outcome, and receipt hash.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" data-reactive>
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Saved Notes</h2>
+              <div class="panel-sub">Click Verify Receipt to re-check any note’s hash or signature</div>
+            </div>
+            <span id="ledger-count" class="badge orange">0 saved</span>
+          </div>
+          <div id="ledger-list" class="ledger-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer reveal" style="--delay: 170ms">
+      <div class="primus-brand">
+        <div class="primus-logo-box">
+          <img src="https://avatars.githubusercontent.com/u/111639885?s=280&v=4" alt="Primus Labs">
+        </div>
+        <span>Powered by Primus Labs</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://dev.primuslabs.xyz/" target="_blank" rel="noreferrer">Developer Hub</a>
+        <a href="https://docs.primuslabs.xyz/" target="_blank" rel="noreferrer">Documentation</a>
+        <a href="https://github.com/primus-labs" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </footer>
   </div>
 
-  <div class="wrap">
-    <div class="section">
-      <h2>The Problem</h2>
-      <p class="sub">Agents can act on unverified or stale data.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Unverified data</h3>
-          <p>Notes or actions based on altered, old, or fake external information.</p>
-        </div>
-        <div class="card">
-          <h3>No binding</h3>
-          <p>No cryptographic link between a real observation and the action taken.</p>
-        </div>
+  <!-- Diagnostics Modal -->
+  <div id="diag-modal" class="modal-backdrop gone" role="dialog" aria-modal="true" aria-labelledby="diag-title">
+    <div class="modal-card">
+      <div class="panel-header" style="margin-bottom:8px;">
+        <h2 id="diag-title" class="panel-title">Primus SDK Status</h2>
+        <button type="button" id="diag-close" class="btn-ghost">Close</button>
       </div>
-    </div>
-
-    <div class="section">
-      <h2>How it works</h2>
-      <div class="flow">
-        <div class="flow-step"><strong>1</strong>Observe<br><small>Primus proof</small></div>
-        <div class="arrow">→</div>
-        <div class="flow-step"><strong>2</strong>Verify<br><small>Signature & source</small></div>
-        <div class="arrow">→</div>
-        <div class="flow-step"><strong>3</strong>Decide<br><small>Policy</small></div>
-        <div class="arrow">→</div>
-        <div class="flow-step"><strong>4</strong>Record<br><small>Write note</small></div>
-      </div>
-    </div>
-
-    <div id="login" class="box">
-      <h2 style="margin-top:0">Continue</h2>
-      <input id="name" placeholder="Your name" autocomplete="off">
-      <div style="margin-top:14px">
-        <button onclick="login()" style="width:100%">Continue</button>
-      </div>
-    </div>
-
-    <div id="main" class="gone">
-      <div class="box">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-          <div>Hello, <strong id="who"></strong></div>
-          <button class="ghost" onclick="logout()">Log out</button>
-        </div>
-        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
-          <button onclick="writeNote()">Write verified note</button>
-          <button class="ghost" onclick="writeNote('Quick check completed')">Quick note</button>
-        </div>
-      </div>
-
-      <div class="box">
-        <h2 style="margin-top:0">Notes</h2>
-        <div id="list"></div>
-      </div>
-
-      <div id="out" class="result gone"></div>
-    </div>
-
-    <div class="powered">
-      <div style="margin-bottom:6px;font-size:13px">Powered by</div>
-      <div style="font-weight:600;color:#1a1a1a;font-size:16px">
-        <img src="https://avatars.githubusercontent.com/u/111639885?s=280&v=4" alt="Primus Labs">
-        Primus Labs
-      </div>
+      <div class="panel-sub">Live status from <code>/api/status</code></div>
+      <div id="diag-grid" class="diag-grid"></div>
+      <div id="diag-setup" class="setup-box"></div>
     </div>
   </div>
 
-  <div id="confetti" class="confetti"></div>
-
-  <script>
-    async function checkSession() {
-      try {
-        const r = await fetch('/api/me');
-        const d = await r.json();
-        if (d.loggedIn) showMain(d.name);
-      } catch (e) {}
-    }
-
-    async function login() {
-      const name = document.getElementById('name').value.trim();
-      if (!name) return alert('Enter a name');
-      const r = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name })
-      });
-      const d = await r.json();
-      if (d.ok) showMain(d.name);
-      else alert(d.error || 'Failed');
-    }
-
-    function showMain(name) {
-      document.getElementById('login').classList.add('gone');
-      document.getElementById('main').classList.remove('gone');
-      document.getElementById('who').textContent = name;
-      loadNotes();
-    }
-
-    async function logout() {
-      await fetch('/api/logout', { method: 'POST' });
-      location.reload();
-    }
-
-    async function writeNote(custom) {
-      const body = JSON.stringify(custom ? { text: custom } : {});
-      const r = await fetch('/api/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body
-      });
-      const d = await r.json();
-      const el = document.getElementById('out');
-      el.classList.remove('gone');
-      if (d.ok) {
-        el.innerHTML = '<span class="good">Permitted</span><br><br>Note saved. Source: ' + (d.source || 'verified');
-        launchConfetti();
-        loadNotes();
-      } else {
-        el.innerHTML = '<span class="bad">Rejected</span><br><br>' + (d.reason || 'Verification failed');
-      }
-    }
-
-    function launchConfetti() {
-      const c = document.getElementById('confetti');
-      c.innerHTML = '';
-      const emojis = ['✨','🎈','🎉','⭐','💫','🎊'];
-      for (let i = 0; i < 28; i++) {
-        const s = document.createElement('span');
-        s.textContent = emojis[i % emojis.length];
-        s.style.left = Math.random() * 100 + '%';
-        s.style.animationDelay = (Math.random() * 0.4) + 's';
-        c.appendChild(s);
-      }
-      setTimeout(() => { c.innerHTML = ''; }, 2800);
-    }
-
-    async function loadNotes() {
-      try {
-        const r = await fetch('/api/notes');
-        const notes = await r.json();
-        const list = document.getElementById('list');
-        if (!notes.length) {
-          list.innerHTML = '<p style="color:#888;margin:0">No notes yet.</p>';
-          return;
-        }
-        list.innerHTML = notes.slice().reverse().map(n =>
-          `<div style="padding:12px 0;border-bottom:1px solid #f0f0f0">
-            <b>${escape(n.text)}</b><br>
-            <small style="color:#888">${escape(n.author || '')} · ${n.city || ''} · ${n.temperature || ''}°C</small>
-          </div>`
-        ).join('');
-      } catch (e) {
-        document.getElementById('list').innerHTML = '<p style="color:#888">Could not load notes</p>';
-      }
-    }
-
-    function escape(s) {
-      return String(s || '').replace(/[&<>]/g, c => ({'&':'&','<':'<','>':'>'}[c]));
-    }
-
-    checkSession();
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>

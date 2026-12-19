@@ -1,15 +1,20 @@
 {
   "name": "gatenote",
   "version": "1.0.0",
-  "description": "Simple proof-gated note writer for AI agents using Primus-style evidence",
+  "description": "Evidence-bound note writing for agents using Primus zkTLS",
   "type": "module",
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
-    "verify": "node scripts/verify.mjs"
+    "dev": "node --watch server.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test": "node scripts/test.mjs"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "@primuslabs/zktls-core-sdk": "latest"
+    "@primuslabs/zktls-core-sdk": "latest",
+    "tslib": "^2.8.1"
   }
 }
