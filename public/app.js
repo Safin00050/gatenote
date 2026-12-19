@@ -348,8 +348,8 @@ function renderWalletList() {
   listEl.innerHTML = FEATURED_WALLETS.map((def) => {
     const provider = resolveWalletProvider(def);
     const badgeHtml = provider
-      ? '<span class="badge good">Detected</span>'
-      : '<span class="badge orange">Install</span>';
+      ? '<span class="badge good">Connect</span>'
+      : '<span class="badge orange">Connect</span>';
 
     return `
       <button type="button" class="wallet-btn" data-wallet-id="${escapeHtml(def.id)}" data-reactive>
@@ -453,7 +453,7 @@ async function handleWalletClick(def, btn) {
     errEl.classList.remove('gone');
   } finally {
     btn.disabled = false;
-    if (badge) badge.textContent = oldLabel || 'Detected';
+    if (badge) badge.textContent = oldLabel || 'Connect';
   }
 }
 
