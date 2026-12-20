@@ -725,10 +725,16 @@ body {
   font-family: var(--font-sans);
 }
 
-.seg-btn:hover {
+.seg-btn:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text);
   transform: translateY(-1px);
+}
+
+.seg-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  background: var(--bg-inset);
 }
 
 .seg-btn.active {
@@ -1160,6 +1166,44 @@ details.raw-json pre {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-dim);
+}
+
+.verify-breakdown {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.verify-breakdown.good {
+  border-color: rgba(21, 128, 61, 0.4);
+  background: rgba(21, 128, 61, 0.06);
+}
+
+.verify-breakdown.bad {
+  border-color: rgba(220, 38, 38, 0.4);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.verify-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.verify-item strong.ok {
+  color: var(--good);
+}
+
+.verify-item strong.fail {
+  color: var(--bad);
 }
 
 /* Modal */

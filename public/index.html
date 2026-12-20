@@ -182,6 +182,7 @@
               <h2 class="panel-title">Compose Note</h2>
               <div class="panel-sub">Choose a data source, set rules, and write your note</div>
             </div>
+            <span id="quota-pill" class="badge orange" title="Daily live Primus proof allowance">Quota: --</span>
           </div>
 
           <form id="gate-form">
@@ -224,13 +225,13 @@
             <div id="algo-group" class="field-group gone">
               <div class="field-label"><span>Primus algorithm</span></div>
               <div class="seg-group">
-                <button type="button" class="seg-btn active" data-algo="proxytls" data-reactive>
+                <button type="button" id="algo-proxytls-btn" class="seg-btn active" data-algo="proxytls" data-reactive>
                   <strong>proxytls</strong>
                   <small>Fast proxy mode</small>
                 </button>
-                <button type="button" class="seg-btn" data-algo="mpctls" data-reactive>
+                <button type="button" id="algo-mpctls-btn" class="seg-btn" data-algo="mpctls" data-reactive>
                   <strong>mpctls</strong>
-                  <small>MPC TLS mode</small>
+                  <small id="algo-mpctls-hint">MPC TLS mode</small>
                 </button>
               </div>
             </div>

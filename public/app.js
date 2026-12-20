@@ -1,5 +1,6 @@
 const state = {
   status: null,
+  quota: null,
   loggedIn: false,
   userName: '',
   userAddress: null,
@@ -12,7 +13,8 @@ const state = {
   algorithmType: 'proxytls',
   busy: false,
   lastReceipt: null,
-  discoveredWallets: []
+  discoveredWallets: [],
+  primusInitDone: false
 };
 
 const FEATURED_WALLETS = [
@@ -702,21 +704,96 @@ async function fetchStatus() {
     }
 
     const algoGroup = document.getElementById('algo-group');
+    const mpctlsBtn = document.getElementById('algo-mpctls-btn');
+    const mpctlsHint = document.getElementById('algo-mpctls-hint');
     if (data.readyForLive) {
       algoGroup.classList.remove('gone');
+      if (mpctlsBtn) {
+        if (data.mpctlsSupported) {
+          mpctlsBtn.disabled = false;
+          if (mpctlsHint) mpctlsHint.textContent = 'MPC TLS mode';
+        } else {
+          mpctlsBtn.disabled = true;
+          if (mpctlsHint) mpctlsHint.textContent = 'Native C++ backend only';
+          if (state.algorithmType === 'mpctls') {
+            selectAlgo('proxytls');
+          }
+        }
+      }
+      if (!state.primusInitDone) {
+        const primusOnlyToggle = document.getElementById('toggle-primus-only');
+        if (primusOnlyToggle) primusOnlyToggle.checked = true;
+      }
     } else {
       algoGroup.classList.add('gone');
     }
+    state.primusInitDone = true;
 
+    if (data.quota) {
+      updateQuotaPill(data.quota);
+    }
     renderDiagnosticsModal(data);
   } catch {
     document.getElementById('status-label').textContent = 'Status unavailable';
   }
 }
 
+function updateQuotaPill(quota) {
+  state.quota = quota;
+  const pill = document.getElementById('quota-pill');
+  if (!pill || !quota) return;
+  const rem = Number(quota.clientDailyRemaining ?? 0);
+  const lim = Number(quota.clientDailyLimit ?? 0);
+  pill.textContent = `Live quota: ${rem}/${lim} today`;
+  pill.className = rem > 0 ? 'badge orange' : 'badge warn';
+}
+
+async function fetchQuota() {
+  try {
+    const res = await fetch('/api/quota');
+    const data = await res.json();
+    if (data?.ok) {
+      updateQuotaPill(data);
+      if (state.status) {
+        state.status.quota = data;
+        if (data.storage) state.status.storage = data.storage;
+        renderDiagnosticsModal(state.status);
+      }
+    }
+  } catch {}
+}
+
+async function solvePowChallenge() {
+  const res = await fetch('/api/auth/pow', { method: 'POST' });
+  const challenge = await res.json();
+  if (!challenge?.ok || !challenge.token) {
+    throw new Error('Could not obtain browser verification challenge.');
+  }
+  const encoder = new TextEncoder();
+  const prefix = challenge.prefix || '000';
+  for (let nonce = 0; nonce < 250000; nonce++) {
+    const buf = encoder.encode(`${challenge.token}:${nonce}`);
+    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+    const bytes = new Uint8Array(digest);
+    let hex = '';
+    for (let i = 0; i < 4; i++) {
+      hex += bytes[i].toString(16).padStart(2, '0');
+    }
+    if (hex.startsWith(prefix)) {
+      return { powToken: challenge.token, powAnswer: String(nonce) };
+    }
+  }
+  throw new Error('Browser verification challenge timed out.');
+}
+
 function renderDiagnosticsModal(data) {
   const grid = document.getElementById('diag-grid');
   const setup = document.getElementById('diag-setup');
+  const storageLabel = data.storage?.label || (data.storage?.durable ? 'Durable' : 'Memory');
+  const appQuota = data.quota?.primusAppRemainingQuota;
+  const globalRem = data.quota?.globalDailyRemaining;
+  const globalLim = data.quota?.globalDailyLimit;
+
   grid.innerHTML = `
     <div class="diag-item">
       <span>Primus SDK</span>
@@ -733,6 +810,14 @@ function renderDiagnosticsModal(data) {
     <div class="diag-item">
       <span>PADO Verifier</span>
       <strong style="font-family:var(--font-mono);font-size:12px">${shortHash(data.padoVerifierAddress)}</strong>
+    </div>
+    <div class="diag-item">
+      <span>Note Storage</span>
+      <strong style="color:${data.storage?.durable ? 'var(--good)' : 'var(--warn)'}">${escapeHtml(storageLabel)}</strong>
+    </div>
+    <div class="diag-item">
+      <span>Shared Daily Budget</span>
+      <strong>${globalRem !== undefined ? `${escapeHtml(globalRem)}/${escapeHtml(globalLim)} left` : 'Active'}${appQuota !== null && appQuota !== undefined ? ` (App: ${escapeHtml(appQuota)})` : ''}</strong>
     </div>
   `;
 
@@ -794,6 +879,7 @@ function applyLoggedIn({
   }
 
   loadNotes();
+  fetchQuota();
 }
 
 function applyLoggedOut() {
@@ -807,6 +893,7 @@ function applyLoggedOut() {
   document.getElementById('composer-panel').classList.add('gone');
   document.getElementById('user-pill').classList.add('gone');
   loadNotes();
+  fetchQuota();
 }
 
 async function handleLogin(e) {
@@ -948,6 +1035,13 @@ async function submitGate(e) {
   setPipelineRunning();
 
   try {
+    let powFields = {};
+    const willRunPrimus =
+      state.mode === 'primus' || (state.mode === 'auto' && state.status?.readyForLive);
+    if (willRunPrimus && !state.verifiedAuth) {
+      powFields = await solvePowChallenge();
+    }
+
     const res = await fetch('/api/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -956,12 +1050,18 @@ async function submitGate(e) {
         feedId: state.feedId,
         mode: state.mode,
         algorithmType: state.algorithmType,
-        policy
+        policy,
+        ...powFields
       })
     });
     const data = await res.json();
+    if (data.quota) {
+      updateQuotaPill(data.quota);
+    }
     if (Array.isArray(data.stages)) {
       renderPipelineStages(data.stages);
+    } else if (!data.ok) {
+      setPipelineIdle();
     }
     renderVerdict(data);
     if (data.ok) {
@@ -1127,6 +1227,7 @@ async function loadNotes() {
               <span>seal: ${escapeHtml(shortHash(n.noteDigest))}</span>
               <button type="button" class="btn-ghost" onclick="verifySavedNote('${escapeHtml(n.id)}', this)">Verify Receipt</button>
             </div>
+            <div id="verify-details-${escapeHtml(n.id)}"></div>
           </div>
         `;
       })
@@ -1138,6 +1239,7 @@ async function loadNotes() {
 
 async function verifySavedNote(id, btn) {
   const old = btn.textContent;
+  const detailBox = document.getElementById(`verify-details-${id}`);
   btn.disabled = true;
   btn.textContent = 'Checking...';
   try {
@@ -1155,6 +1257,37 @@ async function verifySavedNote(id, btn) {
       btn.textContent = 'Mismatch';
       btn.style.borderColor = 'rgba(220, 38, 38, 0.55)';
       btn.style.color = '#b91c1c';
+    }
+
+    if (detailBox && d.ok) {
+      const rows = [
+        ['NoteSeal SHA-256', d.digestMatch],
+        ['Evidence SHA-256', d.evidenceDigestMatch],
+        ['Policy Gate', d.policyOk]
+      ];
+      if (d.attested) {
+        rows.push(['ECDSA PADO Signer', d.checks?.ecdsaSignature && d.checks?.attestorAddress]);
+        rows.push(['Feed URL & Resolvers', d.checks?.urlAndMethod && d.checks?.responseResolves]);
+        rows.push(['NoteHash Binding', d.checks?.additionParamsBinding]);
+        rows.push(['Recipient & Value', d.checks?.recipientMatch && d.checks?.valueMatch]);
+      }
+      detailBox.innerHTML = `
+        <div class="verify-breakdown ${d.overallValid ? 'good' : 'bad'}">
+          ${rows
+            .map(
+              ([label, ok]) =>
+                `<div class="verify-item"><span>${escapeHtml(label)}</span><strong class="${ok ? 'ok' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</strong></div>`
+            )
+            .join('')}
+          ${
+            d.primusReason
+              ? `<div class="verify-item" style="color:var(--bad)"><span>${escapeHtml(d.primusReason)}</span></div>`
+              : d.recoveredSigner
+                ? `<div class="verify-item"><span>Signer</span><span>${escapeHtml(shortHash(d.recoveredSigner))}</span></div>`
+                : ''
+          }
+        </div>
+      `;
     }
   } catch {
     btn.textContent = old;
