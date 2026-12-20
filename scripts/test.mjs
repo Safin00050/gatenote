@@ -8,6 +8,7 @@ import { ethers } from 'ethers';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gatenote-test-'));
 process.env.GATENOTE_DATA_DIR = tempDir;
+process.env.GATENOTE_DISABLE_BLOB = 'true';
 
 const {
   computeNoteInputHash,

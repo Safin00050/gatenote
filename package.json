@@ -16,6 +16,7 @@
   "dependencies": {
     "@primuslabs/zktls-core-sdk": "latest",
     "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^3.0.0",
     "ethers": "^5.7.2",
     "tslib": "^2.8.1"
   }

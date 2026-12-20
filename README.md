@@ -16,7 +16,7 @@ When an operator or agent writes a note, GateNote refuses to save it blindly. It
 ## Security, Quota Guardrails & Durable Storage
 
 - **Quota Protection (`lib/quota.mjs`):** Live Primus attestations are gated behind per-IP cooldowns (`20s`), tiered per-IP daily limits (2/day for unverified guests, 5/day for verified wallet or OAuth users), a shared global daily budget (`25/day`), and a lightweight SHA-256 proof-of-work challenge for unverified sessions. Invalid policy inputs fail before any Primus quota is spent.
-- **Durable Storage (`lib/store.mjs`):** Uses Upstash Redis (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` or Vercel KV REST credentials) on serverless deployments so saved notes and distributed rate-limit counters survive cold starts and scaling, with atomic JSON disk storage (`.data/`) for local runs.
+- **Durable Storage (`lib/store.mjs`):** Automatically uses **Vercel Blob** (`BLOB_READ_WRITE_TOKEN` via attached private Blob store `gatenote-storage`) or **Upstash Redis** on serverless deployments so saved notes, anti-replay records, and distributed rate-limit counters survive cold starts and scaling, with atomic JSON disk storage (`.data/`) for local runs.
 - **Tamper & Replay Checks:** Attestation evidence digests are tracked to prevent duplicate replay, and missing or tampered Primus envelopes fail closed in `/api/notes/verify` and `/api/proof/verify`.
 
 ## Sign-In & Account Connections
@@ -100,6 +100,6 @@ Open `http://127.0.0.1:8789`.
 
 ## Deploying to Vercel
 
-1. Connect an **Upstash Redis** store via the Vercel Marketplace (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) so notes and quota counters persist durably across serverless instances.
+1. Connect **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) or **Upstash Redis** so notes and quota counters persist durably across serverless instances.
 2. Add `PRIMUS_APP_ID`, `PRIMUS_APP_SECRET`, and `SESSION_SECRET` in Vercel Environment Variables.
 3. Deploy to production (`vercel --prod`). Both `api/index.mjs` and `server.mjs` bundle the Primus WASM runtime with a 60s timeout via `vercel.json`.
